@@ -79,27 +79,35 @@ public_includes = include_directories('pixpat-native/inc')
 
 pixpat_args = ['-fvisibility-inlines-hidden']
 
-libpixpat = both_libraries('pixpat',
-                           pixpat_sources, generated,
-                           install : true,
-                           include_directories : [private_includes, config_includes],
-                           cpp_args : pixpat_args,
-                           dependencies : [threads_dep],
-                           gnu_symbol_visibility : 'hidden',
-                           version : meson.project_version())
+pixpat_kwargs = {
+    'install' : true,
+    'include_directories' : [private_includes, config_includes],
+    'cpp_args' : pixpat_args,
+    'dependencies' : [threads_dep],
+    'gnu_symbol_visibility' : 'hidden',
+}
+
+if get_option('default_library') == 'static'
+    libpixpat_static = static_library('pixpat', pixpat_sources, generated, kwargs : pixpat_kwargs)
+    libpixpat_default = libpixpat_static
+else
+    libpixpat = both_libraries('pixpat', pixpat_sources, generated, version : meson.project_version(), kwargs : pixpat_kwargs)
+    libpixpat_static = libpixpat.get_static_lib()
+    libpixpat_default = libpixpat.get_shared_lib()
+endif
 
 libpixpat_dep = declare_dependency(include_directories : public_includes,
-                                   link_with : libpixpat.get_shared_lib())
+                                   link_with : libpixpat_default)
 
 # Internal dep that embeds pixpat into the linking target, so consumers can
 # avoid a runtime libpixpat.so dep.
 libpixpat_static_dep = declare_dependency(include_directories : public_includes,
-                                          link_with : libpixpat.get_static_lib())
+                                          link_with : libpixpat_static)
 
 install_headers('pixpat-native/inc/pixpat/pixpat.h', subdir : 'pixpat')
 
 pkg = import('pkgconfig')
-pkg.generate(libpixpat.get_shared_lib())
+pkg.generate(libpixpat_default)
 
 if have_both
     subdir('pixpat-native/tests')
